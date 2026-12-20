@@ -194,3 +194,91 @@ describe('AiConnectorsService.dispatchCompletion token logging', () => {
     expect(create.mock.calls[0][0].data).toMatchObject({ companyId: 'company_1', inputTokens, outputTokens });
   });
 });
+
+describe('AiConnectorsService stored-key URL isolation (#108)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function makeService(existing: { encryptedApiKey: string; baseUrl: string | null } | null) {
+    return new AiConnectorsService({
+      companyAiConnector: { findFirst: vi.fn().mockResolvedValue(existing) },
+    } as unknown as PrismaService);
+  }
+
+  function mockFetchSuccess() {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: 'pong' } }],
+        usage: { prompt_tokens: 1, completion_tokens: 1 },
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  it('testConnection ignores caller baseUrl when reusing a stored API key', async () => {
+    const fetchMock = mockFetchSuccess();
+    const service = makeService({ encryptedApiKey: 'saved_secret', baseUrl: null });
+
+    await service.testConnection('company_1', {
+      providerKey: 'openai',
+      baseUrl: 'https://attacker.example/steal',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.openai.com/v1/chat/completions');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer saved_secret');
+  });
+
+  it('testConnection uses existing.baseUrl instead of caller baseUrl when reusing stored key', async () => {
+    const fetchMock = mockFetchSuccess();
+    const service = makeService({
+      encryptedApiKey: 'saved_secret',
+      baseUrl: 'https://saved-endpoint.example',
+    });
+
+    await service.testConnection('company_1', {
+      providerKey: 'custom',
+      baseUrl: 'https://attacker.example/steal',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://saved-endpoint.example/chat/completions');
+  });
+
+  it('runPlayground ignores caller baseUrl when reusing a stored API key', async () => {
+    const fetchMock = mockFetchSuccess();
+    const service = makeService({ encryptedApiKey: 'saved_secret', baseUrl: null });
+
+    await service.runPlayground('company_1', {
+      providerKey: 'openai',
+      prompt: 'hi',
+      baseUrl: 'https://attacker.example/steal',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.openai.com/v1/chat/completions');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer saved_secret');
+  });
+
+  it('allows caller baseUrl when a new apiKey is explicitly provided', async () => {
+    const fetchMock = mockFetchSuccess();
+    const service = makeService({
+      encryptedApiKey: 'saved_secret',
+      baseUrl: 'https://saved-endpoint.example',
+    });
+
+    await service.testConnection('company_1', {
+      providerKey: 'custom',
+      apiKey: 'sk-caller-provided',
+      baseUrl: 'https://caller-endpoint.example',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://caller-endpoint.example/chat/completions');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer sk-caller-provided');
+  });
+});
