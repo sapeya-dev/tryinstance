@@ -95,3 +95,68 @@ describe('OpenAiCompatibleAdapter.executeCompletion token usage', () => {
     expect(result.outputTokens).toBeUndefined();
   });
 });
+
+describe('OpenAiCompatibleAdapter response body size limits', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function makeStreamingResponse(ok: boolean, status: number, chunkSize: number, numChunks: number) {
+    let sent = 0;
+    const cancel = vi.fn().mockResolvedValue(undefined);
+    const body = {
+      getReader: () => ({
+        read: async () => {
+          if (sent >= numChunks) return { done: true, value: undefined };
+          sent += 1;
+          return { done: false, value: new Uint8Array(chunkSize).fill(97) };
+        },
+        cancel,
+        releaseLock: vi.fn(),
+      }),
+    };
+    return { response: { ok, status, statusText: ok ? 'OK' : 'Bad Gateway', body }, cancel };
+  }
+
+  it('cancels stream and returns clean error when testConnection error body exceeds 64 KB', async () => {
+    const { response, cancel } = makeStreamingResponse(false, 502, 32 * 1024, 5);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+
+    const adapter = new OpenAiCompatibleAdapter('custom', 'https://api.example.com/v1/chat/completions');
+    const result = await adapter.testConnection({ apiKey: 'key', modelId: 'model' });
+
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/exceeded 65536 byte limit/);
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels stream and throws when executeCompletion error body exceeds 64 KB', async () => {
+    const { response, cancel } = makeStreamingResponse(false, 500, 32 * 1024, 5);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+
+    const adapter = new OpenAiCompatibleAdapter('custom', 'https://api.example.com/v1/chat/completions');
+    await expect(
+      adapter.executeCompletion({
+        apiKey: 'key',
+        modelId: 'model',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    ).rejects.toThrow(/exceeded 65536 byte limit/);
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels stream and throws when executeCompletion JSON body exceeds 2 MB', async () => {
+    const { response, cancel } = makeStreamingResponse(true, 200, 512 * 1024, 10);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+
+    const adapter = new OpenAiCompatibleAdapter('custom', 'https://api.example.com/v1/chat/completions');
+    await expect(
+      adapter.executeCompletion({
+        apiKey: 'key',
+        modelId: 'model',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    ).rejects.toThrow(/exceeded 2097152 byte limit/);
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+});
