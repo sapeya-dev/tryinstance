@@ -75,6 +75,15 @@ pnpm run db:deploy
 - **Background Workers (`apps/workers`)**: Must run continuously alongside `apps/api` to process outbound DMs, comment replies, profile enrichment, and scheduled posts.
 - **Scheduled Cron Maintenance**: Configure your cron runner (or Railway/GitHub Actions) to call the `/api/cron/*` maintenance endpoints with `Authorization: Bearer <CRON_SECRET>` so hourly rate-limit counters reset and paused accounts auto-resume on schedule.
 
+The API has four maintenance endpoints. Each one accepts `GET` or `POST` and needs the `Authorization: Bearer <CRON_SECRET>` header.
+
+| Endpoint | What it does |
+| --- | --- |
+| `/api/cron/reset-counters` | Resets the hourly rate-limit counters. Add `?type=daily` to also reset the daily counters. |
+| `/api/cron/process-jobs` | Processes pending follow-ups. |
+| `/api/cron/lead-retention` | Runs the lead retention cleanup. |
+| `/api/cron/generate-human-follow-up-suggestions` | Creates suggestions for human follow-ups. |
+
 ---
 
 ## 5. Moving to Live Mode
