@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as crypto from 'crypto';
+import { InstagramWebhooksController } from './instagram.controller';
 import { InstagramService } from './instagram.service';
 import { InstagramWebhookRouterService } from './services/instagram-webhook-router.service';
 
@@ -725,3 +726,55 @@ describe('Instagram Webhook Signature Verification', () => {
   });
 });
 
+describe('Instagram Webhook Verification Handshake', () => {
+  const originalEnv = process.env;
+  const controller = new InstagramWebhooksController(null as any);
+
+  const mockResponse = () => {
+    const res: any = {};
+    res.type = vi.fn(() => res);
+    res.status = vi.fn(() => res);
+    res.send = vi.fn(() => res);
+    res.json = vi.fn(() => res);
+    return res;
+  };
+
+  beforeEach(() => {
+    process.env = { ...originalEnv };
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it('echoes hub.challenge as text/plain for a valid verify token', () => {
+    process.env.META_WEBHOOK_VERIFY_TOKEN = 'secret_verify_tok';
+    const res = mockResponse();
+
+    controller.verifyWebhook('subscribe', 'secret_verify_tok', '<script>chal</script>', res);
+
+    expect(res.type).toHaveBeenCalledWith('text/plain');
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.send).toHaveBeenCalledWith('<script>chal</script>');
+  });
+
+  it('fails closed when META_WEBHOOK_VERIFY_TOKEN is unset', () => {
+    delete process.env.META_WEBHOOK_VERIFY_TOKEN;
+    const res = mockResponse();
+
+    controller.verifyWebhook('subscribe', 'instance_verify_token', 'chal_123', res);
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.send).not.toHaveBeenCalled();
+  });
+
+  it('rejects a wrong verify token of the same length', () => {
+    process.env.META_WEBHOOK_VERIFY_TOKEN = 'secret_verify_tok';
+    const res = mockResponse();
+
+    controller.verifyWebhook('subscribe', 'secret_verify_tox', 'chal_123', res);
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.send).not.toHaveBeenCalled();
+  });
+});
