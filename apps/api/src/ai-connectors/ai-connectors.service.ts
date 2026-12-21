@@ -169,7 +169,7 @@ export class AiConnectorsService {
   }
 
   async testConnection(companyId: string, dto: TestAiConnectionDto): Promise<{ success: boolean; latencyMs?: number; error?: string }> {
-    let apiKey = dto.apiKey;
+    let apiKey = dto.apiKey?.trim();
     let baseUrl = dto.baseUrl;
 
     if (!apiKey) {
@@ -188,9 +188,7 @@ export class AiConnectorsService {
       if (!apiKey) {
         throw new BadRequestException('Failed to decrypt saved API key');
       }
-      if (!baseUrl && existing.baseUrl) {
-        baseUrl = existing.baseUrl;
-      }
+      baseUrl = existing.baseUrl || undefined;
     }
 
     const adapter = getProviderAdapter(dto.providerKey, baseUrl);
@@ -275,7 +273,7 @@ export class AiConnectorsService {
   }
 
   async runPlayground(companyId: string, dto: AiPlaygroundRequestDto) {
-    let apiKey = dto.apiKey;
+    let apiKey = dto.apiKey?.trim();
     let baseUrl = dto.baseUrl;
 
     if (!apiKey) {
@@ -294,9 +292,7 @@ export class AiConnectorsService {
       if (!apiKey) {
         throw new BadRequestException('Failed to decrypt saved API key');
       }
-      if (!baseUrl && existing.baseUrl) {
-        baseUrl = existing.baseUrl;
-      }
+      baseUrl = existing.baseUrl || undefined;
     }
 
     const adapter = getProviderAdapter(dto.providerKey, baseUrl);

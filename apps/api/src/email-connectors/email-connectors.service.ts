@@ -158,6 +158,7 @@ export class EmailConnectorsService {
 
   async testConnection(companyId: string, dto: TestEmailConnectionDto) {
     let apiKey = dto.apiKey?.trim();
+    let apiEndpoint = dto.apiEndpoint;
 
     if (!apiKey) {
       const existing = await (this.prisma as any).companyEmailConnector.findUnique({
@@ -173,12 +174,13 @@ export class EmailConnectorsService {
         throw new BadRequestException('No API key provided and no existing connector found');
       }
       apiKey = decryptApiKey(existing.encryptedApiKey);
+      apiEndpoint = existing.apiEndpoint || undefined;
     }
 
     const result = await EmailGatewayService.testConnection(
       dto.providerKey,
       apiKey,
-      dto.apiEndpoint
+      apiEndpoint
     );
 
     // Update connector ping status if it exists
