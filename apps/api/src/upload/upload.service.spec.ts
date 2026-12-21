@@ -64,5 +64,65 @@ describe('UploadService (Cloudflare R2)', () => {
     expect(result.url).toMatch(/\.png$/);
     expect(result.folder).toBe('company-assets');
   });
-});
 
+  it('rejects a .png file sent with image/svg+xml MIME type', async () => {
+    const service = new UploadService(prismaMock);
+    const mockFile: any = {
+      originalname: 'evil.png',
+      mimetype: 'image/svg+xml',
+      size: 512,
+      buffer: Buffer.from('<svg onload="alert(1)"/>'),
+    };
+    await expect(service.uploadFile(mockFile, 'media')).rejects.toThrow(BadRequestException);
+  });
+
+  it('passes canonical ContentType from EXTENSION_TO_MIME to PutObjectCommand', async () => {
+    process.env.R2_ACCOUNT_ID = 'test-account-id';
+    process.env.R2_ACCESS_KEY_ID = 'test-key-id';
+    process.env.R2_SECRET_ACCESS_KEY = 'test-secret';
+    process.env.R2_BUCKET_NAME = 'instance-media';
+    process.env.R2_PUBLIC_URL = 'https://pub-demo.r2.dev';
+
+    const service = new UploadService(prismaMock);
+    const sendMock = vi.fn().mockResolvedValue({});
+    (service as any).s3Client = { send: sendMock };
+
+    const mockFile: any = {
+      originalname: 'clip.wav',
+      mimetype: 'audio/x-wav',
+      size: 1024,
+      buffer: Buffer.from('riff'),
+    };
+
+    await service.uploadFile(mockFile, 'media', 'Acme');
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    const cmd = sendMock.mock.calls[0][0];
+    expect(cmd.input.ContentType).toBe('audio/wav');
+  });
+
+  it.each([
+    ['photo.png', 'image/png', 'image/png'],
+    ['photo.jpg', 'image/jpeg', 'image/jpeg'],
+    ['track.mp3', 'audio/mpeg', 'audio/mpeg'],
+    ['voice.m4a', 'audio/x-m4a', 'audio/mp4'],
+    ['clip.webm', 'video/webm', 'video/webm'],
+    ['doc.pdf', 'application/pdf', 'application/pdf'],
+    ['data.csv', 'text/csv', 'text/csv'],
+    ['notes.txt', 'text/plain', 'text/plain'],
+  ])('accepts valid %s upload with MIME %s', async (originalname, mimetype, expectedContentType) => {
+    process.env.R2_ACCOUNT_ID = 'test-account-id';
+    process.env.R2_ACCESS_KEY_ID = 'test-key-id';
+    process.env.R2_SECRET_ACCESS_KEY = 'test-secret';
+    process.env.R2_BUCKET_NAME = 'instance-media';
+    process.env.R2_PUBLIC_URL = 'https://pub-demo.r2.dev';
+
+    const service = new UploadService(prismaMock);
+    const sendMock = vi.fn().mockResolvedValue({});
+    (service as any).s3Client = { send: sendMock };
+
+    const mockFile: any = { originalname, mimetype, size: 128, buffer: Buffer.from('ok') };
+    const result = await service.uploadFile(mockFile, 'media', 'Acme');
+    expect(result.folder).toBe('media');
+    expect(sendMock.mock.calls[0][0].input.ContentType).toBe(expectedContentType);
+  });
+});

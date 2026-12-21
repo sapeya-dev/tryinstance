@@ -29,14 +29,22 @@ const ALLOWED_EXTENSIONS = new Set([
   'txt',
 ]);
 
-const ALLOWED_MIME_PREFIXES = [
-  'image/',
-  'audio/',
-  'video/',
-  'application/pdf',
-  'text/csv',
-  'text/plain',
-];
+const EXTENSION_TO_MIME: Record<string, readonly string[]> = {
+  png: ['image/png'],
+  jpg: ['image/jpeg'],
+  jpeg: ['image/jpeg'],
+  webp: ['image/webp'],
+  gif: ['image/gif'],
+  mp3: ['audio/mpeg'],
+  wav: ['audio/wav', 'audio/x-wav'],
+  m4a: ['audio/mp4', 'audio/x-m4a'],
+  ogg: ['audio/ogg'],
+  mp4: ['video/mp4'],
+  webm: ['video/webm', 'audio/webm'],
+  pdf: ['application/pdf'],
+  csv: ['text/csv'],
+  txt: ['text/plain'],
+};
 
 function sanitizeSegment(name: string): string {
   return name
@@ -104,11 +112,12 @@ export class UploadService {
       );
     }
 
-    const mime = (file.mimetype || '').toLowerCase();
-    const isMimeAllowed = ALLOWED_MIME_PREFIXES.some((p) => mime.startsWith(p));
-    if (!isMimeAllowed) {
-      throw new BadRequestException(`Unsupported MIME type: ${mime}`);
+    const mime = (file.mimetype || '').toLowerCase().split(';')[0].trim();
+    const allowedMimes = EXTENSION_TO_MIME[rawExt] || [];
+    if (!allowedMimes.includes(mime)) {
+      throw new BadRequestException(`Unsupported MIME type: ${mime} for .${rawExt}`);
     }
+    const canonicalContentType = allowedMimes[0];
 
     if (!this.s3Client) {
       throw new InternalServerErrorException(
@@ -139,7 +148,7 @@ export class UploadService {
         Bucket: this.r2Bucket,
         Key: destinationPath,
         Body: file.buffer,
-        ContentType: file.mimetype || 'application/octet-stream',
+        ContentType: canonicalContentType,
       }),
     );
 
