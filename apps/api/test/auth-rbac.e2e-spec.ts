@@ -63,10 +63,4 @@ describe('Auth, Session & RBAC (E2E)', () => {
       .send({ url: 'https://example.com/hook', events: ['lead.captured'] });
     expect(forbidden.status).toBe(403);
   });
-
-  it('blocks /api/debug/magic-link in production', async () => {
-    process.env.NODE_ENV = 'production';
-    const res = await request(app.getHttpServer()).get('/api/debug/magic-link?email=test@example.com');
-    expect(res.status).toBe(404);
-  });
 });

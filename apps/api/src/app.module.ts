@@ -18,7 +18,6 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { CronModule } from './cron/cron.module';
 import { SalesChatModule } from './sales-chat/sales-chat.module';
 import { NotificationsModule } from './notifications/notifications.module';
-import { DebugModule } from './debug/debug.module';
 import { AiConnectorsModule } from './ai-connectors/ai-connectors.module';
 import { EmailConnectorsModule } from './email-connectors/email-connectors.module';
 import { BioLinksModule } from './bio-links/bio-links.module';
@@ -57,7 +56,6 @@ import { RolesGuard } from './common/guards/roles.guard';
     CronModule,
     SalesChatModule,
     NotificationsModule,
-    DebugModule,
     AiConnectorsModule,
     EmailConnectorsModule,
     BioLinksModule,
