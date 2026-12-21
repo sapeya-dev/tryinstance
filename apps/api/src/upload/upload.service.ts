@@ -42,7 +42,7 @@ const EXTENSION_TO_MIME: Record<string, readonly string[]> = {
   mp4: ['video/mp4'],
   webm: ['video/webm', 'audio/webm'],
   pdf: ['application/pdf'],
-  csv: ['text/csv'],
+  csv: ['text/csv', 'application/vnd.ms-excel'],
   txt: ['text/plain'],
 };
 

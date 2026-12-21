@@ -108,6 +108,7 @@ describe('UploadService (Cloudflare R2)', () => {
     ['clip.webm', 'video/webm', 'video/webm'],
     ['doc.pdf', 'application/pdf', 'application/pdf'],
     ['data.csv', 'text/csv', 'text/csv'],
+    ['data.csv', 'application/vnd.ms-excel', 'text/csv'],
     ['notes.txt', 'text/plain', 'text/plain'],
   ])('accepts valid %s upload with MIME %s', async (originalname, mimetype, expectedContentType) => {
     process.env.R2_ACCOUNT_ID = 'test-account-id';
