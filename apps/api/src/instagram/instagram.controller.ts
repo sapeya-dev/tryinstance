@@ -14,6 +14,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { timingSafeEqual } from 'crypto';
 import { InstagramService } from './instagram.service';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -245,10 +246,15 @@ export class InstagramWebhooksController {
     @Query('hub.challenge') challenge: string,
     @Res() res: Response,
   ) {
-    const expectedToken = process.env.META_WEBHOOK_VERIFY_TOKEN || 'instance_verify_token';
+    const expectedToken = process.env.META_WEBHOOK_VERIFY_TOKEN;
+    const tokenMatches =
+      !!expectedToken &&
+      !!token &&
+      token.length === expectedToken.length &&
+      timingSafeEqual(Buffer.from(token), Buffer.from(expectedToken));
 
-    if (mode === 'subscribe' && token === expectedToken) {
-      return res.status(200).send(challenge);
+    if (mode === 'subscribe' && tokenMatches) {
+      return res.type('text/plain').status(200).send(String(challenge ?? ''));
     }
     return res.status(403).json({ error: 'Forbidden' });
   }
